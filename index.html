@@ -21,7 +21,11 @@ button:focus-visible{outline:3px solid #b9e23c;outline-offset:2px}
 #intro p{color:#b9bcc3;max-width:34ch;margin:10px auto 22px}
 #intro img{height:min(38vh,320px);filter:drop-shadow(0 16px 18px rgba(0,0,0,.5))}
 #intro .big{min-height:58px;font-size:18px;padding:0 28px}
-#err{color:#ffb4ae;margin-top:14px;max-width:36ch}
+.note{color:#ffd7a8!important;margin:0 auto 16px!important;max-width:36ch;font-size:15px}
+#err{color:#ffb4ae!important;margin-top:14px!important}
+.note button{min-height:40px;margin-top:8px}.note a{color:#b9e23c}
+.alts{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:14px}
+#scene{background:linear-gradient(#cfd5da,#e9e6df 55%,#a99f8f)}
 #qrwrap{display:none;margin-top:22px}
 #qrwrap div{background:#fff;padding:10px;border-radius:12px;width:180px;margin:8px auto 0}
 #qrwrap svg{display:block;width:100%;height:auto}
@@ -56,8 +60,14 @@ input[type=range]{flex:1;accent-color:#e2342b;height:40px}
   <img id="introbot" src="f040.webp" alt="Robot Rocklets">
   <h1>Robot <span>Rocklets</span></h1>
   <p>Apuntá la cámara a una mesa o al piso y el robot aparece ahí.</p>
+  <p id="inapp" class="note" hidden>Estás en el navegador de otra app y puede que no deje usar la cámara. Para la mejor experiencia abrí este enlace en <b>Chrome</b> o <b>Safari</b>. <a id="openext" href="#" hidden>Abrir en Chrome</a> <button id="copylink" type="button">Copiar enlace</button></p>
   <button class="main big" id="start" type="button">📷 Abrir cámara</button>
-  <p id="err" hidden></p>
+  <p id="err" class="note" hidden></p>
+  <div class="alts">
+   <label class="b" for="pick">🖼️ Usar una foto</label>
+   <input type="file" id="pick" accept="image/*" hidden>
+   <button id="nocam" type="button">Ver sin cámara</button>
+  </div>
   <div id="qrwrap"><p style="margin:0">Escaneá con el celular</p><div id="qr"></div></div>
  </div>
 </section>
@@ -110,22 +120,46 @@ function center(){const W=innerWidth,H=innerHeight;st.w=Math.min(W*.62,H*.5);st.
 function setFrame(i){frame=Math.max(0,Math.min(N-1,Math.round(i)));botimg.src=src(frame);$('rot').value=frame}
 
 /* arrancar cámara */
+/* navegador dentro de otra app (Instagram, Facebook, TikTok, LinkedIn…) */
+const ua=navigator.userAgent||'';
+const inApp=/Instagram|FBAN|FBAV|FB_IAB|Line\/|TikTok|musical_ly|LinkedInApp|Snapchat|Twitter/i.test(ua);
+const isAndroid=/Android/i.test(ua), onWeb=/^https?:$/.test(location.protocol);
+if(inApp){$('inapp').hidden=false;
+ if(isAndroid&&onWeb){const a=$('openext');a.hidden=false;a.href='intent://'+location.host+location.pathname+'#Intent;scheme=https;package=com.android.chrome;end'}}
+$('copylink').onclick=()=>{const u=location.href.split('#')[0],b=$('copylink');
+ const ok=()=>b.textContent='¡Copiado!';
+ if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(u).then(ok,()=>{b.textContent=u})}else{b.textContent=u}};
+
+function getCam(c){
+ if(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia)return navigator.mediaDevices.getUserMedia(c);
+ const old=navigator.getUserMedia||navigator.webkitGetUserMedia||navigator.mozGetUserMedia;
+ if(!old)return Promise.reject(new Error('nocam'));
+ return new Promise((res,rej)=>old.call(navigator,c,res,rej));
+}
+function camError(e){
+ const er=$('err');er.hidden=false;const n=e&&e.name||'';
+ let m='No se pudo abrir la cámara en este navegador.';
+ if(n==='NotAllowedError'||n==='PermissionDeniedError')m='El permiso de cámara está bloqueado. Tocá el candado al lado de la dirección → Permisos → Cámara → Permitir, y probá de nuevo.';
+ else if(n==='NotFoundError'||n==='DevicesNotFoundError')m='Este dispositivo no tiene cámara disponible.';
+ else if(!window.isSecureContext&&location.protocol!=='file:')m='La cámara solo funciona si la página se abre con https://.';
+ else if(location.protocol==='file:')m='Abriste el archivo desde la compu y este navegador no deja usar la cámara así. Probá con Chrome o Firefox, o abrí la versión publicada.';
+ else if(inApp)m='Esta app no deja usar la cámara. Abrí el enlace en Chrome o Safari.';
+ er.textContent=m+' Mientras tanto podés usar una foto o verlo sin cámara.';
+}
 $('start').onclick=async()=>{
  await askGyro();
  try{
-  if(!navigator.mediaDevices?.getUserMedia)throw new Error('nocam');
-  const s=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:1920},height:{ideal:1080}},audio:false});
-  cam.srcObject=s;await cam.play();
+  let s;
+  try{s=await getCam({video:{facingMode:{ideal:'environment'},width:{ideal:1920},height:{ideal:1080}},audio:false})}
+  catch(e1){if(e1&&(e1.name==='NotAllowedError'||e1.name==='PermissionDeniedError'))throw e1;s=await getCam({video:true,audio:false})}
+  if('srcObject' in cam)cam.srcObject=s;else cam.src=URL.createObjectURL(s);
+  cam.hidden=false;$('photo').hidden=true;
+  await cam.play();
   enter();
- }catch(e){
-  const er=$('err');er.hidden=false;
-  er.innerHTML='No se pudo abrir la cámara. Revisá que el navegador tenga permiso de cámara para esta página. ';
-  const l=document.createElement('label');l.className='b';l.textContent='Usar una foto en su lugar';l.style.marginTop='10px';
-  const inp=document.createElement('input');inp.type='file';inp.accept='image/*';inp.setAttribute('capture','environment');inp.hidden=true;
-  inp.onchange=()=>{const f=inp.files[0];if(!f)return;const p=$('photo');p.src=URL.createObjectURL(f);p.hidden=false;cam.hidden=true;enter()};
-  l.appendChild(inp);er.appendChild(document.createElement('br'));er.appendChild(l);
- }
+ }catch(e){camError(e)}
 };
+$('pick').onchange=e=>{const f=e.target.files[0];if(!f)return;const p=$('photo');p.src=URL.createObjectURL(f);p.hidden=false;cam.hidden=true;enter()};
+$('nocam').onclick=async()=>{await askGyro();cam.hidden=true;$('photo').hidden=true;enter()};
 function enter(){$('intro').hidden=true;scene.hidden=false;center();toast('Arrastrá para mover · pellizcá para agrandar',3000)}
 addEventListener('resize',()=>{if(!scene.hidden)place()});
 
@@ -181,7 +215,7 @@ $('snap').onclick=()=>{
  const W=innerWidth,H=innerHeight,dpr=Math.min(2,devicePixelRatio||1);
  const c=document.createElement('canvas');c.width=W*dpr;c.height=H*dpr;const x=c.getContext('2d');x.scale(dpr,dpr);
  const bg=cam.hidden?$('photo'):cam;const sw=bg.videoWidth||bg.naturalWidth,sh=bg.videoHeight||bg.naturalHeight;
- if(sw&&sh){const s=Math.max(W/sw,H/sh);x.drawImage(bg,(W-sw*s)/2,(H-sh*s)/2,sw*s,sh*s)}else{x.fillStyle='#333';x.fillRect(0,0,W,H)}
+ if(!bg.hidden&&sw&&sh){const s=Math.max(W/sw,H/sh);x.drawImage(bg,(W-sw*s)/2,(H-sh*s)/2,sw*s,sh*s)}else{const lg=x.createLinearGradient(0,0,0,H);lg.addColorStop(0,'#cfd5da');lg.addColorStop(.55,'#e9e6df');lg.addColorStop(1,'#a99f8f');x.fillStyle=lg;x.fillRect(0,0,W,H)}
  const w=st.w,h=w*RATIO,left=st.bx+off.x-w/2,top=st.by+off.y-h;
  const gr=x.createRadialGradient(0,0,0,0,0,1);gr.addColorStop(0,'rgba(0,0,0,.55)');gr.addColorStop(1,'rgba(0,0,0,0)');
  x.save();x.translate(left+w/2,top+h*.95);x.scale(w*.44,h*.055);x.fillStyle=gr;x.beginPath();x.arc(0,0,1,0,7);x.fill();x.restore();
