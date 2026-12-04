@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#141518">
+<title>Robot Rocklets · Cámara AR</title>
+<link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@600;700&family=IBM+Plex+Sans:wght@400;600&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0}
+[hidden]{display:none!important}
+html,body{height:100%;background:#141518;color:#f2f1ee;font:16px/1.5 "IBM Plex Sans",system-ui,sans-serif;overflow:hidden;overscroll-behavior:none}
+button,label.b{font:600 16px "IBM Plex Sans",sans-serif;min-height:48px;padding:0 18px;border-radius:14px;border:0;background:rgba(20,21,24,.72);color:#fff;display:inline-flex;align-items:center;justify-content:center;gap:6px;cursor:pointer;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
+button.main{background:#e2342b}
+button:focus-visible{outline:3px solid #b9e23c;outline-offset:2px}
+
+/* inicio */
+#intro{position:fixed;inset:0;display:grid;place-items:center;padding:24px;text-align:center;background:radial-gradient(ellipse at 50% 85%,rgba(185,226,60,.25),transparent 60%),#141518;z-index:5}
+#intro h1{font:700 clamp(36px,9vw,60px)/1.05 "Chakra Petch",sans-serif}
+#intro h1 span{color:#e2342b}
+#intro p{color:#b9bcc3;max-width:34ch;margin:10px auto 22px}
+#intro img{height:min(38vh,320px);filter:drop-shadow(0 16px 18px rgba(0,0,0,.5))}
+#intro .big{min-height:58px;font-size:18px;padding:0 28px}
+#err{color:#ffb4ae;margin-top:14px;max-width:36ch}
+#qrwrap{display:none;margin-top:22px}
+#qrwrap div{background:#fff;padding:10px;border-radius:12px;width:180px;margin:8px auto 0}
+#qrwrap svg{display:block;width:100%;height:auto}
+@media (hover:hover) and (pointer:fine){#qrwrap{display:block}}
+
+/* escena */
+#scene{position:fixed;inset:0;touch-action:none;overflow:hidden}
+#cam,#photo{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+#bot{position:absolute;left:0;top:0;transform-origin:50% 100%;will-change:transform}
+#bot img{display:block;width:100%;pointer-events:none;-webkit-user-drag:none;filter:drop-shadow(0 6px 8px rgba(0,0,0,.35))}
+#bot .sh{position:absolute;left:6%;right:6%;bottom:1%;height:11%;border-radius:50%;background:radial-gradient(closest-side,rgba(0,0,0,.6),transparent)}
+.bar{position:fixed;left:0;right:0;display:flex;gap:8px;justify-content:center;flex-wrap:wrap;padding:12px max(12px,env(safe-area-inset-left))}
+#topbar{top:0;padding-top:max(12px,env(safe-area-inset-top));justify-content:space-between}
+#botbar{bottom:0;padding-bottom:max(14px,env(safe-area-inset-bottom));flex-direction:column;align-items:stretch;gap:10px}
+.rowc{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
+.slide{display:flex;align-items:center;gap:10px;background:rgba(20,21,24,.6);border-radius:14px;padding:4px 14px;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
+.slide span{font-size:14px;white-space:nowrap}
+input[type=range]{flex:1;accent-color:#e2342b;height:40px}
+.on{background:#b9e23c!important;color:#141518!important}
+#toast{position:fixed;left:50%;top:40%;transform:translate(-50%,-50%);background:rgba(20,21,24,.85);padding:12px 18px;border-radius:14px;opacity:0;transition:opacity .3s;pointer-events:none;text-align:center}
+#flash{position:fixed;inset:0;background:#fff;opacity:0;pointer-events:none;transition:opacity .25s}
+#shot{position:fixed;inset:0;background:rgba(10,10,12,.92);display:none;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:20px;z-index:6}
+#shot img{max-width:100%;max-height:72vh;border-radius:14px}
+#shot p{color:#b9bcc3;font-size:14px;text-align:center}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+
+<section id="intro">
+ <div>
+  <img id="introbot" src="f040.webp" alt="Robot Rocklets">
+  <h1>Robot <span>Rocklets</span></h1>
+  <p>Apuntá la cámara a una mesa o al piso y el robot aparece ahí.</p>
+  <button class="main big" id="start" type="button">📷 Abrir cámara</button>
+  <p id="err" hidden></p>
+  <div id="qrwrap"><p style="margin:0">Escaneá con el celular</p><div id="qr"></div></div>
+ </div>
+</section>
+
+<section id="scene" hidden>
+ <video id="cam" playsinline muted autoplay></video>
+ <img id="photo" alt="" hidden>
+ <div id="bot"><div class="sh"></div><img id="botimg" src="f040.webp" alt="Robot Rocklets"></div>
+ <div class="bar" id="topbar">
+  <button id="gyro" type="button" title="El robot se queda fijo cuando movés el celular">🧭 Anclado</button>
+  <button id="spinb" type="button">↻ Girar solo</button>
+ </div>
+ <div class="bar" id="botbar">
+  <div class="slide"><span>Girar</span><input type="range" id="rot" min="0" max="95" value="40" aria-label="Girar el robot"></div>
+  <div class="rowc">
+   <button id="center" type="button">Centrar</button>
+   <button class="main" id="snap" type="button">● Foto</button>
+   <button id="flip" type="button">Espejar</button>
+  </div>
+ </div>
+ <div id="toast"></div>
+</section>
+<div id="flash"></div>
+<div id="shot"><img id="shotimg" alt="Foto con el robot"><p>Mantené apretada la imagen para guardarla o compartirla.</p><div class="rowc"><button class="main" id="dl" type="button">Descargar</button><button id="closeshot" type="button">Volver</button></div></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
+<script>
+{
+const N=96, RATIO=560/620; // alto/ancho de cada cuadro
+const $=id=>document.getElementById(id);
+const src=i=>'f'+String(i).padStart(3,'0')+'.webp';
+const frames=[];for(let i=0;i<N;i++){const im=new Image();im.src=src(i);frames.push(im)}
+let frame=40, flip=1, spinning=false, dir=1;
+const scene=$('scene'),cam=$('cam'),bot=$('bot'),botimg=$('botimg');
+
+/* QR de esta misma página (se ve en compu) */
+try{const q=qrcode(0,'M');q.addData(location.href.split('#')[0]);q.make();$('qr').innerHTML=q.createSvgTag({cellSize:5,margin:1,scalable:true})}catch(e){}
+
+function toast(t,ms=2200){const el=$('toast');el.textContent=t;el.style.opacity=1;clearTimeout(toast.t);toast.t=setTimeout(()=>el.style.opacity=0,ms)}
+
+/* posición del robot: base (bx,by) en px de pantalla, ancho w */
+const st={bx:0,by:0,w:260};
+const off={x:0,y:0}; // corrimiento por giroscopio
+function place(){
+ const x=st.bx+off.x-st.w/2, y=st.by+off.y-st.w*RATIO;
+ bot.style.width=st.w+'px';
+ bot.style.transform=`translate(${x}px,${y}px) scaleX(${flip})`;
+}
+function center(){const W=innerWidth,H=innerHeight;st.w=Math.min(W*.62,H*.5);st.bx=W/2;st.by=H*.72;off.x=off.y=0;resetGyro();place()}
+function setFrame(i){frame=Math.max(0,Math.min(N-1,Math.round(i)));botimg.src=src(frame);$('rot').value=frame}
+
+/* arrancar cámara */
+$('start').onclick=async()=>{
+ await askGyro();
+ try{
+  if(!navigator.mediaDevices?.getUserMedia)throw new Error('nocam');
+  const s=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:1920},height:{ideal:1080}},audio:false});
+  cam.srcObject=s;await cam.play();
+  enter();
+ }catch(e){
+  const er=$('err');er.hidden=false;
+  er.innerHTML='No se pudo abrir la cámara. Revisá que el navegador tenga permiso de cámara para esta página. ';
+  const l=document.createElement('label');l.className='b';l.textContent='Usar una foto en su lugar';l.style.marginTop='10px';
+  const inp=document.createElement('input');inp.type='file';inp.accept='image/*';inp.setAttribute('capture','environment');inp.hidden=true;
+  inp.onchange=()=>{const f=inp.files[0];if(!f)return;const p=$('photo');p.src=URL.createObjectURL(f);p.hidden=false;cam.hidden=true;enter()};
+  l.appendChild(inp);er.appendChild(document.createElement('br'));er.appendChild(l);
+ }
+};
+function enter(){$('intro').hidden=true;scene.hidden=false;center();toast('Arrastrá para mover · pellizcá para agrandar',3000)}
+addEventListener('resize',()=>{if(!scene.hidden)place()});
+
+/* gestos: 1 dedo mueve, 2 dedos escalan y el arrastre horizontal de 2 dedos gira */
+const pts=new Map();let g=null;
+function begin(){const p=[...pts.values()];g={st:{...st},frame,p:p.map(o=>({...o})),d:p.length>1?Math.hypot(p[0].x-p[1].x,p[0].y-p[1].y):0,mx:p.length>1?(p[0].x+p[1].x)/2:0}}
+scene.addEventListener('pointerdown',e=>{if(e.target.closest('button,input,label'))return;pts.set(e.pointerId,{x:e.clientX,y:e.clientY});scene.setPointerCapture(e.pointerId);begin()});
+scene.addEventListener('pointermove',e=>{
+ if(!pts.has(e.pointerId)||!g)return;pts.set(e.pointerId,{x:e.clientX,y:e.clientY});const p=[...pts.values()];
+ if(p.length===1&&g.p.length===1){st.bx=g.st.bx+p[0].x-g.p[0].x;st.by=g.st.by+p[0].y-g.p[0].y}
+ else if(p.length>1&&g.d){const d=Math.hypot(p[0].x-p[1].x,p[0].y-p[1].y);st.w=Math.max(60,Math.min(innerWidth*2.5,g.st.w*d/g.d));
+  const mx=(p[0].x+p[1].x)/2;setFrame(g.frame-(mx-g.mx)/5)}
+ place()});
+const end=e=>{pts.delete(e.pointerId);if(pts.size)begin();else g=null};
+scene.addEventListener('pointerup',end);scene.addEventListener('pointercancel',end);
+scene.addEventListener('wheel',e=>{e.preventDefault();st.w=Math.max(60,st.w*(e.deltaY<0?1.08:.93));place()},{passive:false});
+
+$('rot').oninput=e=>{spin(false);setFrame(+e.target.value)};
+$('center').onclick=center;
+$('flip').onclick=()=>{flip*=-1;place()};
+function spin(on){spinning=on;$('spinb').classList.toggle('on',on)}
+$('spinb').onclick=()=>spin(!spinning);
+setInterval(()=>{if(!spinning)return;let n=frame+dir;if(n>=N-1||n<=0)dir=-dir;setFrame(n)},90);
+
+/* giroscopio: el robot se corre al revés de lo que gira el celular, así parece quieto en el lugar */
+let gyroOn=false,gyroOK=false,base=null,last=null;
+async function askGyro(){
+ try{
+  if(typeof DeviceOrientationEvent!=='undefined'&&typeof DeviceOrientationEvent.requestPermission==='function'){
+   gyroOK=(await DeviceOrientationEvent.requestPermission())==='granted';
+  }else gyroOK='DeviceOrientationEvent' in window;
+ }catch(e){gyroOK=false}
+ gyroOn=gyroOK;$('gyro').classList.toggle('on',gyroOn);if(!gyroOK)$('gyro').hidden=true;
+}
+function resetGyro(){base=last?{...last}:null}
+const dAng=(a,b)=>{let d=a-b;while(d>180)d-=360;while(d<-180)d+=360;return d};
+addEventListener('deviceorientation',e=>{
+ if(e.alpha==null)return;
+ last={a:e.alpha,b:e.beta,g:e.gamma};
+ if(!gyroOn||scene.hidden)return;
+ if(!base){base={...last};return}
+ const fov=62, k=Math.max(innerWidth,innerHeight)/fov; // px por grado aprox.
+ const portrait=innerHeight>=innerWidth;
+ const yaw=dAng(last.a,base.a), pitch=dAng(last.b,base.b);
+ if(portrait){off.x=yaw*k*.9;off.y=pitch*k*.9}else{off.x=yaw*k*.9;off.y=dAng(last.g,base.g)*k*.9}
+ place();
+});
+$('gyro').onclick=()=>{gyroOn=!gyroOn;$('gyro').classList.toggle('on',gyroOn);if(gyroOn){resetGyro()}else{st.bx+=off.x;st.by+=off.y;off.x=off.y=0;place()}toast(gyroOn?'Anclado: mové el celular y el robot se queda en su lugar':'Libre: el robot sigue a la pantalla')};
+
+/* foto: cámara + robot en un PNG */
+let lastURL=null;
+$('snap').onclick=()=>{
+ const W=innerWidth,H=innerHeight,dpr=Math.min(2,devicePixelRatio||1);
+ const c=document.createElement('canvas');c.width=W*dpr;c.height=H*dpr;const x=c.getContext('2d');x.scale(dpr,dpr);
+ const bg=cam.hidden?$('photo'):cam;const sw=bg.videoWidth||bg.naturalWidth,sh=bg.videoHeight||bg.naturalHeight;
+ if(sw&&sh){const s=Math.max(W/sw,H/sh);x.drawImage(bg,(W-sw*s)/2,(H-sh*s)/2,sw*s,sh*s)}else{x.fillStyle='#333';x.fillRect(0,0,W,H)}
+ const w=st.w,h=w*RATIO,left=st.bx+off.x-w/2,top=st.by+off.y-h;
+ const gr=x.createRadialGradient(0,0,0,0,0,1);gr.addColorStop(0,'rgba(0,0,0,.55)');gr.addColorStop(1,'rgba(0,0,0,0)');
+ x.save();x.translate(left+w/2,top+h*.95);x.scale(w*.44,h*.055);x.fillStyle=gr;x.beginPath();x.arc(0,0,1,0,7);x.fill();x.restore();
+ x.save();x.translate(left+w/2,0);x.scale(flip,1);x.drawImage(frames[frame],-w/2,top,w,h);x.restore();
+ x.font='600 '+Math.round(W/28)+'px "Chakra Petch",sans-serif';x.fillStyle='rgba(255,255,255,.9)';x.fillText('Robot Rocklets',14,H-16);
+ $('flash').style.opacity=.9;setTimeout(()=>$('flash').style.opacity=0,120);
+ c.toBlob(b=>{if(lastURL)URL.revokeObjectURL(lastURL);lastURL=URL.createObjectURL(b);$('shotimg').src=lastURL;$('shot').style.display='flex'},'image/jpeg',.9);
+};
+$('dl').onclick=()=>{const a=document.createElement('a');a.href=lastURL;a.download='robot-rocklets.jpg';document.body.appendChild(a);a.click();a.remove()};
+$('closeshot').onclick=()=>$('shot').style.display='none';
+}
+</script>
+</body>
+</html>
